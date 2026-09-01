@@ -1,0 +1,39 @@
+# Environment
+.env
+.venv/
+env/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Data and Storage
+data/raw/*
+!data/raw/sample_cloud_security_policy.md
+!data/raw/incident_response_sop.txt
+!data/raw/microservices_architecture_guide.md
+data/processed/*
+data/vector_store/
+*.db
+*.sqlite3
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Evaluation & Logs
+eval_results/
+logs/
+*.log

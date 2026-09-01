@@ -1,0 +1,38 @@
+services:
+  agentic-rag:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agentic_rag_service
+    ports:
+      - "8000:8000"
+    environment:
+      - LLM_PROVIDER=${LLM_PROVIDER:-groq}
+      - LLM_MODEL=${LLM_MODEL:-llama-3.3-70b-versatile}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-chroma_default}
+      - VECTOR_STORE_PATH=/app/data/vector_store
+      - PROCESSED_DATA_PATH=/app/data/processed
+      - USE_HYBRID_SEARCH=true
+      - USE_RERANKER=true
+      - MAX_RETRIEVAL_ATTEMPTS=3
+      - LOG_LEVEL=INFO
+    volumes:
+      # Persistent vector store and processed document metadata
+      - vector_data:/app/data/vector_store
+      - processed_data:/app/data/processed
+      - ./data/raw:/app/data/raw:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  vector_data:
+    driver: local
+  processed_data:
+    driver: local
