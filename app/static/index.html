@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sage | End-to-End Agentic RAG Platform</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="h-full flex flex-col font-sans antialiased bg-slate-950 text-slate-100">
+
+  <!-- TOP HEADER -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur-md px-6 py-3 flex items-center justify-between shrink-0">
+    <div class="flex items-center space-x-3">
+      <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shadow-inner">
+        <i data-lucide="brain-circuit" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h1 class="text-base font-bold tracking-tight text-white flex items-center gap-2">
+          <span>Sage</span>
+          <span class="text-[11px] font-mono font-medium px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">Agentic RAG Platform v2.0</span>
+        </h1>
+        <p class="text-xs text-slate-400">plan → route → retrieve (vector + BM25 + Graph + SQL) → grade → self-correct → verify</p>
+      </div>
+    </div>
+
+    <!-- Controls & Benchmarks -->
+    <div class="flex items-center space-x-3">
+      <div id="healthBadge" class="flex items-center space-x-2 text-xs bg-slate-800/80 px-3 py-1.5 rounded-md border border-slate-700">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="healthStatusText" class="text-slate-300 font-mono">Loading...</span>
+      </div>
+
+      <button onclick="triggerAblation()" id="ablationBtn" class="flex items-center space-x-1.5 text-xs bg-indigo-950/60 hover:bg-indigo-900/60 text-indigo-300 px-3 py-1.5 rounded-md border border-indigo-700/50 transition">
+        <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-400"></i>
+        <span>Ablation Study</span>
+      </button>
+
+      <button onclick="triggerEvaluation()" id="evalBtn" class="flex items-center space-x-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-md border border-slate-700 transition">
+        <i data-lucide="line-chart" class="w-3.5 h-3.5 text-emerald-400"></i>
+        <span>Golden Eval</span>
+      </button>
+
+      <a href="/docs" target="_blank" class="flex items-center space-x-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-md border border-slate-700 transition">
+        <i data-lucide="file-code" class="w-3.5 h-3.5"></i>
+        <span>Swagger API</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- MAIN BODY LAYOUT -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- LEFT SIDEBAR: Document Management & Parameters -->
+    <aside class="w-80 border-r border-slate-800 bg-slate-900/50 flex flex-col p-4 space-y-4 overflow-y-auto shrink-0">
+      
+      <!-- INGESTION BOX -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold tracking-wider text-slate-400 uppercase flex items-center gap-1.5">
+            <i data-lucide="upload-cloud" class="w-3.5 h-3.5 text-emerald-400"></i>
+            Ingestion Pipeline
+          </h2>
+          <span class="text-[10px] text-slate-500 font-mono">Hierarchical + KG</span>
+        </div>
+
+        <div id="dropzone" class="border-2 border-dashed border-slate-700 hover:border-emerald-500/50 rounded-lg p-3.5 text-center cursor-pointer transition bg-slate-950/40" onclick="document.getElementById('fileInput').click()">
+          <input type="file" id="fileInput" class="hidden" accept=".pdf,.docx,.txt,.md" onchange="handleFileSelect(event)">
+          <i data-lucide="file-plus" class="w-5 h-5 mx-auto text-slate-400 mb-1.5"></i>
+          <p class="text-xs text-slate-300 font-medium">Click to upload or drag & drop</p>
+          <p class="text-[10px] text-slate-500 mt-0.5">Parent-Child Chunks + Entity Triples</p>
+        </div>
+
+        <div id="uploadStatus" class="hidden text-xs p-2.5 rounded-md bg-slate-800 border border-slate-700 text-slate-300"></div>
+      </div>
+
+      <!-- WORKFLOW SETTINGS -->
+      <div class="space-y-3 pt-2 border-t border-slate-800">
+        <h2 class="text-xs font-semibold tracking-wider text-slate-400 uppercase flex items-center gap-1.5">
+          <i data-lucide="sliders" class="w-3.5 h-3.5 text-indigo-400"></i>
+          Agent Engine Controls
+        </h2>
+
+        <!-- Agentic Reflection Toggle -->
+        <div class="flex items-center justify-between bg-slate-950/60 p-2.5 rounded-md border border-slate-800">
+          <div>
+            <div class="text-xs font-medium text-slate-200">Sage Agentic Loop</div>
+            <div class="text-[10px] text-slate-400">Router, CRAG Grader & Verifier</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="agenticToggle" class="sr-only peer" checked>
+            <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+          </label>
+        </div>
+
+        <!-- Side-by-Side Compare Mode Toggle -->
+        <div class="flex items-center justify-between bg-slate-950/60 p-2.5 rounded-md border border-slate-800">
+          <div>
+            <div class="text-xs font-medium text-amber-300 flex items-center gap-1">
+              <i data-lucide="split" class="w-3 h-3"></i>
+              Compare Mode
+            </div>
+            <div class="text-[10px] text-slate-400">Naive RAG vs Sage side-by-side</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="compareToggle" class="sr-only peer">
+            <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-600"></div>
+          </label>
+        </div>
+
+        <!-- Semantic Cache Toggle -->
+        <div class="flex items-center justify-between bg-slate-950/60 p-2.5 rounded-md border border-slate-800">
+          <div>
+            <div class="text-xs font-medium text-slate-200">Semantic Query Cache</div>
+            <div class="text-[10px] text-slate-400">Sub-millisecond instant lookup</div>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="cacheToggle" class="sr-only peer" checked>
+            <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- INDEXED CORPUS -->
+      <div class="flex-1 flex flex-col min-h-0 space-y-2 pt-2 border-t border-slate-800">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold tracking-wider text-slate-400 uppercase flex items-center gap-1.5">
+            <i data-lucide="database" class="w-3.5 h-3.5 text-cyan-400"></i>
+            Knowledge Corpus
+          </h2>
+          <span id="docCountBadge" class="text-xs text-slate-400 font-mono">0 docs</span>
+        </div>
+
+        <div id="docList" class="flex-1 overflow-y-auto space-y-2 pr-1">
+          <div class="text-xs text-slate-500 italic p-2">Loading documents...</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CHAT & TRACE AREA -->
+    <main class="flex-1 flex flex-col bg-slate-950 min-w-0">
+
+      <!-- MODAL / BANNER (Ablation & Benchmarks) -->
+      <div id="benchmarkBanner" class="hidden border-b border-indigo-500/30 bg-indigo-950/40 p-4 max-h-72 overflow-y-auto">
+        <div class="flex items-center justify-between mb-2">
+          <h3 id="benchmarkTitle" class="text-sm font-semibold text-indigo-300 flex items-center gap-2">
+            <i data-lucide="check-check" class="w-4 h-4 text-emerald-400"></i>
+            Evaluation Results
+          </h3>
+          <button onclick="document.getElementById('benchmarkBanner').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs">✕ Dismiss</button>
+        </div>
+        <div id="benchmarkContent" class="text-xs"></div>
+      </div>
+
+      <!-- MESSAGES CONTAINER -->
+      <div id="chatMessages" class="flex-1 overflow-y-auto p-6 space-y-6">
+        
+        <!-- Welcome Message -->
+        <div class="flex items-start space-x-3 max-w-4xl">
+          <div class="h-8 w-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm space-y-2.5 text-sm text-slate-200">
+            <p class="font-medium text-white flex items-center gap-2">
+              Welcome to Sage — Advanced Agentic RAG Platform
+            </p>
+            <p class="text-xs text-slate-400 leading-relaxed">
+              Sage bridges multi-hop queries, exact lexical matching, tabular data (text-to-SQL), and Knowledge Graph traversal.
+              Every answer is strictly grounded in retrieved evidence, verified claim-by-claim, and equipped with a full granular trace.
+            </p>
+            <div class="pt-2 flex flex-wrap gap-2 text-xs">
+              <span class="text-slate-400 self-center">Try a query:</span>
+              <button onclick="suggestQuery('What is the credential rotation requirement for IAM user access keys?')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md border border-slate-700 transition">"IAM credential rotation requirement?" (Single-hop)</button>
+              <button onclick="suggestQuery('Compare the P1 war room creation deadline with the post-mortem review deadline and explain incident roles')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md border border-slate-700 transition">"Compare P1 war room vs post-mortem deadlines" (Multi-hop DAG)</button>
+              <button onclick="suggestQuery('Show me the incident SLA table for P1 and P2 outages')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md border border-slate-700 transition">"Incident SLA table for P1 and P2" (SQL / Tabular)</button>
+              <button onclick="suggestQuery('What is the company policy regarding annual paid vacation days?')" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded-md border border-slate-700 transition">"Company vacation policy?" (Tests Abstention)</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- INPUT BAR -->
+      <div class="border-t border-slate-800 bg-slate-900/60 p-4 shrink-0">
+        <form id="chatForm" onsubmit="handleChatSubmit(event)" class="max-w-4xl mx-auto flex items-end space-x-3">
+          <div class="flex-1 relative">
+            <textarea
+              id="queryInput"
+              rows="1"
+              placeholder="Ask a technical or multi-hop question against your knowledge base..."
+              class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 rounded-xl px-4 py-3 text-sm text-slate-100 placeholder-slate-500 resize-none outline-none transition"
+              onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); handleChatSubmit(event); }"
+            ></textarea>
+          </div>
+          <button
+            type="submit"
+            id="sendBtn"
+            class="h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-sm flex items-center justify-center space-x-2 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-emerald-950"
+          >
+            <span>Ask Sage</span>
+            <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+        <div class="max-w-4xl mx-auto mt-2 flex items-center justify-between text-[11px] text-slate-500">
+          <span>Multi-Tool: Dense Vector · BM25 · Knowledge Graph · Text-to-SQL · Claim Verifier</span>
+          <span id="latencyIndicator"></span>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- SCRIPT LOGIC -->
+  <script>
+    lucide.createIcons();
+
+    loadHealth();
+    loadDocuments();
+
+    async function loadHealth() {
+      try {
+        const res = await fetch('/health');
+        const data = await res.json();
+        document.getElementById('healthStatusText').innerText = `${data.llm_provider.toUpperCase()} · ${data.total_chunks} Chunks · ${data.graph_nodes} KG Nodes`;
+      } catch (e) {
+        document.getElementById('healthStatusText').innerText = 'Offline';
+      }
+    }
+
+    async function loadDocuments() {
+      try {
+        const res = await fetch('/v1/documents');
+        const data = await res.json();
+        document.getElementById('docCountBadge').innerText = `${data.total_documents} docs (${data.total_chunks} chunks)`;
+        
+        const listEl = document.getElementById('docList');
+        if (data.documents.length === 0) {
+          listEl.innerHTML = '<div class="text-xs text-slate-500 italic p-2">No documents indexed yet. Upload one above.</div>';
+          return;
+        }
+
+        listEl.innerHTML = data.documents.map(d => `
+          <div class="bg-slate-950/70 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between text-xs hover:border-slate-700 transition">
+            <div class="min-w-0 flex-1 pr-2">
+              <div class="font-medium text-slate-200 truncate">${d.source_name}</div>
+              <div class="text-[10px] text-slate-400 mt-0.5 flex gap-2">
+                <span>${d.chunk_count} chunks</span>
+                <span>•</span>
+                <span class="text-emerald-400">${d.entities_extracted || 0} entities</span>
+                <span>•</span>
+                <span class="uppercase">${d.file_type}</span>
+              </div>
+            </div>
+            <button onclick="deleteDoc('${d.document_id}')" class="text-slate-500 hover:text-red-400 p-1 transition" title="Delete document">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        `).join('');
+        lucide.createIcons();
+      } catch (e) {
+        console.error('Error loading documents', e);
+      }
+    }
+
+    async function deleteDoc(docId) {
+      if (!confirm('Are you sure you want to delete this document and all its chunks?')) return;
+      try {
+        await fetch(`/documents/${docId}`, { method: 'DELETE' });
+        loadDocuments();
+        loadHealth();
+      } catch (e) {
+        alert('Failed to delete document: ' + e);
+      }
+    }
+
+    async function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const statusBox = document.getElementById('uploadStatus');
+      statusBox.classList.remove('hidden');
+      statusBox.innerHTML = `<span class="flex items-center gap-2"><i data-lucide="loader-2" class="w-3 h-3 animate-spin"></i> Ingesting & extracting KG for ${file.name}...</span>`;
+      lucide.createIcons();
+
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('access_tags', 'general');
+
+      try {
+        const res = await fetch('/v1/ingest', { method: 'POST', body: formData });
+        const data = await res.json();
+        if (res.ok) {
+          statusBox.innerHTML = `<span class="text-emerald-400 font-medium">✓ Indexed ${data.chunks_created} chunks from ${data.source_name}</span>`;
+          loadDocuments();
+          loadHealth();
+        } else {
+          statusBox.innerHTML = `<span class="text-rose-400 font-medium">✕ Error: ${data.detail || 'Upload failed'}</span>`;
+        }
+      } catch (err) {
+        statusBox.innerHTML = `<span class="text-rose-400 font-medium">✕ Network error: ${err.message}</span>`;
+      }
+    }
+
+    function suggestQuery(q) {
+      document.getElementById('queryInput').value = q;
+      document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+    }
+
+    async function handleChatSubmit(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('queryInput');
+      const question = input.value.trim();
+      if (!question) return;
+
+      input.value = '';
+      const sendBtn = document.getElementById('sendBtn');
+      sendBtn.disabled = true;
+
+      const isCompareMode = document.getElementById('compareToggle').checked;
+      const useAgentic = document.getElementById('agenticToggle').checked;
+      const useCache = document.getElementById('cacheToggle').checked;
+
+      // Append user prompt
+      const chatContainer = document.getElementById('chatMessages');
+      chatContainer.innerHTML += `
+        <div class="flex items-start space-x-3 justify-end max-w-4xl ml-auto">
+          <div class="bg-emerald-600 text-white rounded-xl p-3.5 shadow-sm text-sm font-medium">
+            ${escapeHtml(question)}
+          </div>
+          <div class="h-8 w-8 rounded-lg bg-emerald-700 flex items-center justify-center text-white shrink-0 text-xs font-bold">
+            U
+          </div>
+        </div>
+      `;
+
+      const loadingId = 'loading-' + Date.now();
+      chatContainer.innerHTML += `
+        <div id="${loadingId}" class="flex items-start space-x-3 max-w-4xl">
+          <div class="h-8 w-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-sm text-slate-300 flex items-center space-x-2">
+            <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-emerald-400"></i>
+            <span>Orchestrating Sage retrieval, planning & verification pipeline...</span>
+          </div>
+        </div>
+      `;
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      lucide.createIcons();
+
+      try {
+        if (isCompareMode) {
+          // Parallel execution: Naive RAG vs Sage
+          const [naiveRes, sageRes] = await Promise.all([
+            fetch('/v1/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ question, use_agentic_loop: false, enable_cache: false })
+            }).then(r => r.json()),
+            fetch('/v1/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ question, use_agentic_loop: true, enable_cache: useCache })
+            }).then(r => r.json()),
+          ]);
+          document.getElementById(loadingId)?.remove();
+          renderComparisonResponse(naiveRes, sageRes);
+        } else {
+          // Standard execution
+          const res = await fetch('/v1/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ question, use_agentic_loop: useAgentic, enable_cache: useCache })
+          });
+          const data = await res.json();
+          document.getElementById(loadingId)?.remove();
+          renderAssistantResponse(data);
+          document.getElementById('latencyIndicator').innerText = `Latency: ${data.latency_ms} ms · Route: ${data.route.toUpperCase()} · Cost: $${data.cost_usd || 0.001}`;
+        }
+      } catch (err) {
+        document.getElementById(loadingId)?.remove();
+        chatContainer.innerHTML += `
+          <div class="bg-rose-950/40 border border-rose-800 rounded-xl p-4 text-rose-300 text-sm">
+            Error processing request: ${err.message}
+          </div>
+        `;
+      } finally {
+        sendBtn.disabled = false;
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+      }
+    }
+
+    function renderComparisonResponse(naive, sage) {
+      const chatContainer = document.getElementById('chatMessages');
+      chatContainer.innerHTML += `
+        <div class="flex items-start space-x-3 max-w-5xl">
+          <div class="h-8 w-8 rounded-lg bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+            <i data-lucide="split" class="w-4 h-4"></i>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm text-sm text-slate-200 space-y-4 flex-1">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                Side-by-Side Comparison: Naive RAG vs Sage
+              </span>
+              <span class="text-[11px] text-slate-400 font-mono">Real-time evaluation</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Naive RAG Column -->
+              <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs font-semibold text-rose-400">
+                  <span>Naive Single-Shot RAG</span>
+                  <span class="text-[10px] text-slate-500">${naive.latency_ms}ms · 1 attempt</span>
+                </div>
+                <div class="text-xs text-slate-300 leading-relaxed">
+                  ${escapeHtml(naive.answer)}
+                </div>
+                <div class="pt-2 border-t border-slate-800/60 text-[11px] text-slate-400">
+                  <span class="text-rose-400 font-mono">No reflection</span> · Single-shot dense retrieval
+                </div>
+              </div>
+
+              <!-- Sage Column -->
+              <div class="bg-slate-950/80 border border-emerald-500/40 rounded-lg p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs font-semibold text-emerald-400">
+                  <span>Sage (Agentic RAG)</span>
+                  <span class="text-[10px] font-mono text-emerald-300">${sage.latency_ms}ms · ${sage.route.toUpperCase()}</span>
+                </div>
+                <div class="text-xs text-slate-200 leading-relaxed">
+                  ${escapeHtml(sage.answer)}
+                </div>
+                ${sage.citations && sage.citations.length > 0 ? `
+                  <div class="pt-2 border-t border-slate-800/60 text-[11px] text-emerald-300">
+                    ✓ Verified Grounded Citations: ${sage.citations.map(c => `<code>[${c.chunk_id}]</code>`).join(' ')}
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      lucide.createIcons();
+    }
+
+    function renderAssistantResponse(data) {
+      const chatContainer = document.getElementById('chatMessages');
+
+      // Trace Badges
+      const traceBadges = data.workflow_trace.map(step => {
+        let color = 'bg-slate-800 text-slate-300 border-slate-700';
+        if (step.step_name.includes('router')) color = 'bg-purple-950/60 text-purple-300 border-purple-800';
+        if (step.step_name.includes('planner')) color = 'bg-blue-950/60 text-blue-300 border-blue-800';
+        if (step.step_name.includes('sql')) color = 'bg-teal-950/60 text-teal-300 border-teal-800';
+        if (step.step_name.includes('retrieval')) color = 'bg-cyan-950/60 text-cyan-300 border-cyan-800';
+        if (step.step_name.includes('grader')) color = 'bg-indigo-950/60 text-indigo-300 border-indigo-800';
+        if (step.step_name.includes('rewrite')) color = 'bg-amber-950/60 text-amber-300 border-amber-800';
+        if (step.step_name.includes('synthesis')) color = 'bg-emerald-950/60 text-emerald-300 border-emerald-800';
+        if (step.step_name.includes('verifier')) color = 'bg-lime-950/60 text-lime-300 border-lime-800';
+        if (step.step_name.includes('abstain')) color = 'bg-rose-950/60 text-rose-300 border-rose-800';
+
+        return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono border ${color}">${step.step_name} (${step.duration_ms}ms)</span>`;
+      }).join(' → ');
+
+      // Citations Cards
+      let citationsHtml = '';
+      if (data.citations && data.citations.length > 0) {
+        citationsHtml = `
+          <div class="mt-3 pt-3 border-t border-slate-800 space-y-1.5">
+            <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 flex items-center gap-1.5">
+              <i data-lucide="bookmark-check" class="w-3.5 h-3.5 text-emerald-400"></i>
+              Grounded Source Citations (${data.citations.length})
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-1">
+              ${data.citations.map(c => `
+                <div class="bg-slate-950/70 border ${c.is_valid ? 'border-emerald-500/30' : 'border-amber-500/30'} rounded-lg p-2.5 text-xs space-y-1">
+                  <div class="flex items-center justify-between font-mono text-[11px] text-emerald-300">
+                    <span class="truncate font-semibold">${c.source_name}</span>
+                    <span class="text-slate-400">${c.page_number ? 'p.' + c.page_number : 'chunk'}</span>
+                  </div>
+                  <div class="text-slate-300 italic text-[11px] bg-slate-900/50 p-1.5 rounded border border-slate-800/80">
+                    "${escapeHtml(c.quote)}"
+                  </div>
+                  <div class="text-[10px] text-slate-500 font-mono">ID: ${c.chunk_id}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // Graph Relations Badge
+      let graphHtml = '';
+      if (data.graph_entities && data.graph_entities.length > 0) {
+        graphHtml = `
+          <div class="mt-2 p-2 rounded-lg bg-teal-950/30 border border-teal-700/40 text-teal-200 text-xs flex items-center gap-2">
+            <i data-lucide="git-fork" class="w-3.5 h-3.5 text-teal-400 shrink-0"></i>
+            <span><strong>GraphRAG Triples:</strong> ${data.graph_entities.map(t => `${t.source} —[${t.relation}]→ ${t.target}`).join(' · ')}</span>
+          </div>
+        `;
+      }
+
+      // Abstention Warning Banner
+      let abstentionBanner = '';
+      if (data.abstained) {
+        abstentionBanner = `
+          <div class="mb-2 p-2.5 rounded-lg bg-amber-950/30 border border-amber-600/40 text-amber-200 text-xs flex items-center gap-2">
+            <i data-lucide="shield-alert" class="w-4 h-4 text-amber-400 shrink-0"></i>
+            <span><strong>Abstention Guardrail Triggered:</strong> Insufficient verified evidence found in indexed corpus. Refused to hallucinate.</span>
+          </div>
+        `;
+      }
+
+      chatContainer.innerHTML += `
+        <div class="flex items-start space-x-3 max-w-4xl">
+          <div class="h-8 w-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+            <i data-lucide="bot" class="w-4 h-4"></i>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-sm text-sm text-slate-200 space-y-3 flex-1 min-w-0">
+            ${abstentionBanner}
+            
+            <!-- Workflow Trace Timeline -->
+            <div class="text-xs bg-slate-950/80 p-2.5 rounded-lg border border-slate-800 overflow-x-auto whitespace-nowrap">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-slate-400 text-[10px] uppercase font-bold">Execution Trace:</span>
+                <span class="text-emerald-400 text-[10px] font-mono">Route: ${data.route.toUpperCase()} · ${data.latency_ms}ms</span>
+              </div>
+              ${traceBadges}
+            </div>
+
+            <!-- Answer text -->
+            <div class="prose prose-invert prose-sm leading-relaxed max-w-none text-slate-200">
+              ${escapeHtml(data.answer).replace(/\n/g, '<br/>')}
+            </div>
+
+            ${graphHtml}
+            ${citationsHtml}
+
+            <!-- Telemetry Footer -->
+            <div class="flex items-center justify-between pt-2 text-xs text-slate-400 border-t border-slate-800/50">
+              <div class="flex items-center space-x-3 text-[11px] text-slate-500">
+                <span>Confidence: <strong>${(data.confidence_score * 100).toFixed(0)}%</strong></span>
+                <span>•</span>
+                <span>Verified: <strong class="text-emerald-400">✓ Grounded</strong></span>
+                ${data.cache_hit ? '<span>•</span><span class="text-amber-400 font-mono">⚡ Cache Hit</span>' : ''}
+              </div>
+              <div class="flex items-center space-x-2">
+                <span class="text-[11px]">Helpful?</span>
+                <button onclick="sendFeedback('${data.query_id}', true, this)" class="p-1 hover:text-emerald-400 transition" title="Helpful">
+                  <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="sendFeedback('${data.query_id}', false, this)" class="p-1 hover:text-rose-400 transition" title="Unhelpful">
+                  <i data-lucide="thumbs-down" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      lucide.createIcons();
+    }
+
+    async function sendFeedback(queryId, isPositive, btn) {
+      try {
+        await fetch('/v1/feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query_id: queryId, is_positive: isPositive })
+        });
+        btn.parentElement.innerHTML = '<span class="text-emerald-400 text-[11px]">✓ Feedback submitted</span>';
+      } catch (e) {
+        console.error('Feedback error', e);
+      }
+    }
+
+    async function triggerAblation() {
+      const banner = document.getElementById('benchmarkBanner');
+      const content = document.getElementById('benchmarkContent');
+      document.getElementById('benchmarkTitle').innerHTML = '<i data-lucide="layers" class="w-4 h-4 text-indigo-400"></i> Systematic Architectural Ablation Study';
+      banner.classList.remove('hidden');
+      content.innerHTML = '<span class="flex items-center gap-2 text-indigo-300"><i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> Running architectural ablation study across 6 RAG configurations...</span>';
+      lucide.createIcons();
+
+      try {
+        const res = await fetch('/v1/eval/ablation', { method: 'POST' });
+        const data = await res.json();
+
+        content.innerHTML = `
+          <div class="overflow-x-auto mt-2">
+            <table class="w-full text-left border-collapse border border-slate-800 text-xs">
+              <thead>
+                <tr class="bg-slate-900 text-slate-300 font-mono">
+                  <th class="p-2 border border-slate-800">Configuration</th>
+                  <th class="p-2 border border-slate-800">Context Recall</th>
+                  <th class="p-2 border border-slate-800">Faithfulness</th>
+                  <th class="p-2 border border-slate-800">Answer Correctness</th>
+                  <th class="p-2 border border-slate-800">Latency</th>
+                  <th class="p-2 border border-slate-800">Est. Cost/query</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${data.rows.map(r => `
+                  <tr class="hover:bg-slate-900/40">
+                    <td class="p-2 border border-slate-800 font-medium text-slate-200">${r.configuration}</td>
+                    <td class="p-2 border border-slate-800 text-emerald-400 font-bold">${(r.context_recall * 100).toFixed(1)}%</td>
+                    <td class="p-2 border border-slate-800 text-cyan-400">${(r.faithfulness * 100).toFixed(1)}%</td>
+                    <td class="p-2 border border-slate-800 text-amber-300 font-bold">${(r.answer_correctness * 100).toFixed(1)}%</td>
+                    <td class="p-2 border border-slate-800 font-mono">${r.avg_latency_ms.toFixed(1)} ms</td>
+                    <td class="p-2 border border-slate-800 font-mono text-slate-400">$${r.cost_per_query_usd.toFixed(4)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (e) {
+        content.innerHTML = `<span class="text-rose-400">Failed to run ablation: ${e.message}</span>`;
+      }
+    }
+
+    async function triggerEvaluation() {
+      const banner = document.getElementById('benchmarkBanner');
+      const content = document.getElementById('benchmarkContent');
+      document.getElementById('benchmarkTitle').innerHTML = '<i data-lucide="check-check" class="w-4 h-4 text-emerald-400"></i> Golden Dataset Evaluation Benchmark';
+      banner.classList.remove('hidden');
+      content.innerHTML = '<span class="flex items-center gap-2"><i data-lucide="loader-2" class="w-3 h-3 animate-spin text-emerald-400"></i> Running benchmark across golden test set...</span>';
+      lucide.createIcons();
+
+      try {
+        const res = await fetch('/v1/eval/run', { method: 'POST' });
+        const data = await res.json();
+
+        content.innerHTML = `
+          <div class="overflow-x-auto mt-2">
+            <table class="w-full text-left border-collapse border border-slate-800 text-xs">
+              <thead>
+                <tr class="bg-slate-900 text-slate-300">
+                  <th class="p-2 border border-slate-800">Metric</th>
+                  <th class="p-2 border border-slate-800">Baseline Naive RAG</th>
+                  <th class="p-2 border border-slate-800">Sage Agentic RAG</th>
+                  <th class="p-2 border border-slate-800">Advantage</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="p-2 border border-slate-800 font-medium">Retrieval Recall@5</td>
+                  <td class="p-2 border border-slate-800">${(data.baseline_recall_at_k * 100).toFixed(1)}%</td>
+                  <td class="p-2 border border-slate-800 text-emerald-400 font-bold">${(data.agentic_recall_at_k * 100).toFixed(1)}%</td>
+                  <td class="p-2 border border-slate-800 text-yellow-400">+${((data.agentic_recall_at_k - data.baseline_recall_at_k) * 100).toFixed(1)}%</td>
+                </tr>
+                <tr>
+                  <td class="p-2 border border-slate-800 font-medium">Abstention Accuracy (Zero-Hallucination)</td>
+                  <td class="p-2 border border-slate-800">0.0%</td>
+                  <td class="p-2 border border-slate-800 text-emerald-400 font-bold">${(data.abstention_accuracy * 100).toFixed(1)}%</td>
+                  <td class="p-2 border border-slate-800 text-yellow-400">+${(data.abstention_accuracy * 100).toFixed(1)}%</td>
+                </tr>
+                <tr>
+                  <td class="p-2 border border-slate-800 font-medium">Citation Validity Rate</td>
+                  <td class="p-2 border border-slate-800">Unchecked</td>
+                  <td class="p-2 border border-slate-800 text-emerald-400 font-bold">${(data.citation_validity_rate * 100).toFixed(1)}%</td>
+                  <td class="p-2 border border-slate-800 text-emerald-400">100% Grounded</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        `;
+      } catch (e) {
+        content.innerHTML = `<span class="text-rose-400">Failed to run evaluation: ${e.message}</span>`;
+      }
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>

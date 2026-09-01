@@ -1,0 +1,28 @@
+STANDARD OPERATING PROCEDURE: PRODUCTION INCIDENT RESPONSE (SOP-ENG-089)
+
+1. INCIDENT SEVERITY CLASSIFICATION
+- Severity 1 (P1 - Critical Outage): Core user-facing transactions failing for > 5% of active users, data loss threat, or confirmed security breach.
+  Response SLA: 15 minutes acknowledgment.
+  Resolution Target: 2 hours.
+- Severity 2 (P2 - Major Degradation): Significant feature degradation with available workaround.
+  Response SLA: 30 minutes.
+  Resolution Target: 6 hours.
+- Severity 3 (P3 - Minor Issue): Non-critical background worker delays or cosmetic bugs.
+  Response SLA: 4 hours.
+
+2. WAR ROOM PROTOCOL
+- For any P1 incident, the on-call Site Reliability Engineer (SRE) must spin up a designated Slack war room (#incident-YYYYMMDD-warroom) and a Zoom conference bridge within 5 minutes of acknowledgment.
+- Roles assigned immediately:
+  a. Incident Commander (IC): Coordinates diagnostic steps, controls communication cadence.
+  b. Communications Lead: Posts internal status updates every 20 minutes to #status-announcements.
+  c. Operations Lead: Executes remediation actions and canary rollback.
+
+3. POST-MORTEM AND BLAMELESS RETROSPECTIVE
+- A blameless post-mortem document must be drafted in Confluence within 48 hours of incident closure.
+- The retrospective review meeting must take place within 72 hours with engineering leadership.
+- Action items identified during post-mortem must be logged in Jira with a P1 priority and completed within 14 calendar days.
+
+4. ESCALATION MATRIX
+- Tier 1: Primary On-Call Engineer (PagerDuty alert)
+- Tier 2: Secondary / Staff Systems Architect (if unacknowledged after 10 minutes)
+- Tier 3: Director of Infrastructure Engineering (escalated after 45 minutes of unresolved P1)
