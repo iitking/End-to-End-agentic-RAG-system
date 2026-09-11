@@ -3,3 +3,4 @@
 # v0.2.0 – BM25 retriever integrated
 # v0.2.1 – ChromaDB wired up
 # v0.2.2 – RRF fusion layer
+# v0.2.3 – retrieval tests added
