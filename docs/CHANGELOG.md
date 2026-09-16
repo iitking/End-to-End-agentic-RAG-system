@@ -5,3 +5,4 @@
 # v0.2.2 – RRF fusion layer
 # v0.2.3 – retrieval tests added
 # v0.3.0 – KG triple extraction
+# v0.3.1 – graph module refactor
