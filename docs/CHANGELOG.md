@@ -7,3 +7,4 @@
 # v0.3.0 – KG triple extraction
 # v0.3.1 – graph module refactor
 # v0.3.2 – query cache with TTL
+# v0.4.0 – Ollama integration
