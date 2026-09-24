@@ -9,3 +9,4 @@
 # v0.3.2 – query cache with TTL
 # v0.4.0 – Ollama integration
 # v0.4.1 – LangGraph workflow
+# v0.4.2 – agent tests
