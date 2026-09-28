@@ -10,3 +10,4 @@
 # v0.4.0 – Ollama integration
 # v0.4.1 – LangGraph workflow
 # v0.4.2 – agent tests
+# v0.5.0 – FastAPI scaffold
