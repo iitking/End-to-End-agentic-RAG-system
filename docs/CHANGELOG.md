@@ -12,3 +12,4 @@
 # v0.4.2 – agent tests
 # v0.5.0 – FastAPI scaffold
 # v0.5.1 – ingest and query routes
+# v0.5.2 – env-based config
