@@ -14,3 +14,4 @@
 # v0.5.1 – ingest and query routes
 # v0.5.2 – env-based config
 # v0.6.0 – evaluation harness
+# v0.6.1 – faithfulness scorer
