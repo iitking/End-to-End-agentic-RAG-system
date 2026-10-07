@@ -13,3 +13,4 @@
 # v0.5.0 – FastAPI scaffold
 # v0.5.1 – ingest and query routes
 # v0.5.2 – env-based config
+# v0.6.0 – evaluation harness
