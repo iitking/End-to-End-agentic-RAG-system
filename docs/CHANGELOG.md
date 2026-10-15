@@ -18,3 +18,4 @@
 # v0.6.2 – eval tests
 # v0.7.0 – SafeSQLStore
 # v0.7.1 – SQL store tests
+# v0.7.2 – async batch embeddings
