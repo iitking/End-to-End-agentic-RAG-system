@@ -21,3 +21,4 @@
 # v0.7.2 – async batch embeddings
 # v0.8.0 – evidence grader
 # v0.8.1 – partial grade fix
+# v0.8.2 – node file separation
