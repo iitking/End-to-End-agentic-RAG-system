@@ -23,3 +23,4 @@
 # v0.8.1 – partial grade fix
 # v0.8.2 – node file separation
 # v0.9.0 – trace endpoint
+# v0.9.1 – ablation endpoint
