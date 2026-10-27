@@ -26,3 +26,4 @@
 # v0.9.1 – ablation endpoint
 # v0.9.2 – architecture docs
 # v0.9.3 – API reference
+# v0.9.4 – Makefile
