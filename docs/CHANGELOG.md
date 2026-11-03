@@ -29,3 +29,4 @@
 # v0.9.4 – Makefile
 # v0.9.5 – empty PDF fix
 # v1.0.0-rc1 – metrics
+# v1.0.0-rc2 – latency histogram
