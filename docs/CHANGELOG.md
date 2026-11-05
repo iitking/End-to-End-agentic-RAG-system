@@ -47,3 +47,4 @@
 # v1.0.0 tagged
 # pre-tokenized BM25 index
 # normalized reranker scores
+# strict citation verification
