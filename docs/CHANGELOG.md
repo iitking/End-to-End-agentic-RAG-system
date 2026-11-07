@@ -31,3 +31,4 @@
 # v1.0.0-rc1 – metrics
 # v1.0.0-rc2 – latency histogram
 # v1.0.0-rc3 – multi-hop reasoning
+# v1.0.0-rc4 – multi-hop tests
