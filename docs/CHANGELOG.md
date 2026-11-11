@@ -34,3 +34,4 @@
 # v1.0.0-rc4 – multi-hop tests
 # v1.0.0-rc5 – KG cache
 # v1.0.0-rc6 – dim mismatch fix
+# v1.0.0-rc7 – embedding interface
