@@ -38,3 +38,4 @@
 # v1.0.0-rc8 – ablation table
 # v1.0.0-rc9 – API key auth
 # v1.0.0-rc10 – auth tests
+# v1.0.0-rc11 – dep updates
