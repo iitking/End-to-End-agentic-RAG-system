@@ -39,3 +39,4 @@
 # v1.0.0-rc9 – API key auth
 # v1.0.0-rc10 – auth tests
 # v1.0.0-rc11 – dep updates
+# v1.0.0-rc12 – Docker setup
