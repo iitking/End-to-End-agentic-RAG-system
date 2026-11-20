@@ -40,3 +40,4 @@
 # v1.0.0-rc10 – auth tests
 # v1.0.0-rc11 – dep updates
 # v1.0.0-rc12 – Docker setup
+# v1.0.0-rc13 – CI pipeline
