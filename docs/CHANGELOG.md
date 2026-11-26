@@ -42,3 +42,4 @@
 # v1.0.0-rc12 – Docker setup
 # v1.0.0-rc13 – CI pipeline
 # v1.0.0-rc14 – context window fix
+# v1.0.0 – production release
