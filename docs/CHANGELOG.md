@@ -44,3 +44,4 @@
 # v1.0.0-rc14 – context window fix
 # v1.0.0 – production release
 # v1.0.0.1 – README final
+# v1.0.0 tagged
