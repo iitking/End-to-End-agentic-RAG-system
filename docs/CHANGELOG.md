@@ -49,3 +49,4 @@
 # normalized reranker scores
 # strict citation verification
 # edge-case abstention tests
+# production checklist verified
