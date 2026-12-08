@@ -16,6 +16,7 @@ from app.generation.prompts import (
 from app.retrieval.retriever import HybridRetriever
 from app.retrieval.tools import get_tool_registry
 from app.schemas.response import WorkflowStep
+from app.security.guardrails import get_guardrails_engine
 from app.security.validation import SecurityValidator
 
 
@@ -34,20 +35,30 @@ class AgentNodes:
         start_time = time.time()
         question = state.original_question.strip()
 
-        # 1. Input Guardrails: Prompt Injection Check
-        is_injection, warning = SecurityValidator.check_prompt_injection(question)
-        if is_injection:
+        # 1. Input Guardrails: Length, Prompt Injection, Unsafe Intent & PII Scrubbing
+        guard_res = get_guardrails_engine().evaluate_input(question)
+        if not guard_res.allowed:
             state.abstained = True
-            state.abstention_reason = f"Security Violation: {warning}"
+            state.abstention_reason = f"Security Violation: {guard_res.blocked_reason}"
             state.answer = "I cannot fulfill this request as it violates prompt safety and untrusted input guardrails."
             state.workflow_trace.append(
                 WorkflowStep(
                     step_name="input_guardrails",
-                    details={"action": "blocked_injection", "warning": warning},
+                    details={"action": "blocked", "reason": guard_res.blocked_reason, "risk_level": guard_res.risk_level},
                     duration_ms=round((time.time() - start_time) * 1000, 2),
                 )
             )
             return state
+
+        if guard_res.redacted_entities:
+            question = guard_res.sanitized_text
+            state.workflow_trace.append(
+                WorkflowStep(
+                    step_name="input_guardrails",
+                    details={"action": "redacted_pii", "entities": guard_res.redacted_entities},
+                    duration_ms=round((time.time() - start_time) * 1000, 2),
+                )
+            )
 
         # 2. Check if route was explicitly overridden in request
         if getattr(state, "route", None) and state.route in ["direct", "simple", "multihop", "sql", "web"]:

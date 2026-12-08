@@ -7,7 +7,8 @@ from app.core.cache import get_query_cache
 from app.core.config import get_settings
 from app.core.logging import logger
 from app.schemas.request import ChatRequest
-from app.schemas.response import ChatResponse, RetrievedChunkInfo
+from app.schemas.response import ChatResponse, RetrievedChunkInfo, WorkflowStep
+from app.security.guardrails import get_guardrails_engine
 
 
 class AgenticWorkflow:
@@ -139,13 +140,26 @@ class AgenticWorkflow:
             for c in state.retrieved_chunks
         ]
 
+        # Output Guardrails: Scrub accidental secret or PII leakage before returning/caching
+        raw_answer = state.answer or "No answer could be generated."
+        out_guard = get_guardrails_engine().sanitize_output(raw_answer)
+        safe_answer = out_guard.sanitized_text
+        if out_guard.redacted_entities:
+            state.workflow_trace.append(
+                WorkflowStep(
+                    step_name="output_guardrails",
+                    details={"action": "scrubbed_output", "entities": out_guard.redacted_entities},
+                    duration_ms=0.1,
+                )
+            )
+
         # Calculate estimated cost (e.g. ~$0.001 per query stage)
         steps_count = len(state.workflow_trace)
         approx_cost = round(steps_count * 0.0012, 4)
 
         resp = ChatResponse(
             query_id=state.query_id,
-            answer=state.answer or "No answer could be generated.",
+            answer=safe_answer,
             abstained=state.abstained,
             abstention_reason=state.abstention_reason,
             citations=state.citations,

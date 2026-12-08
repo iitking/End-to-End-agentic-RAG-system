@@ -6,7 +6,7 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile, status
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -28,6 +28,8 @@ from app.schemas.response import (
     EvaluationSummary,
     IngestResponse,
 )
+from app.security.guardrails import get_guardrails_engine
+from app.security.rate_limiter import RateLimitMiddleware, get_rate_limiter
 from app.security.validation import SecurityValidator
 
 settings = get_settings()
@@ -45,6 +47,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.add_middleware(RateLimitMiddleware)
 
 # Singletons
 indexer = DocumentIndexer()
@@ -94,6 +97,8 @@ async def health_check():
         "total_documents": total_docs,
         "total_chunks": total_chunks,
         "cache_stats": query_cache.stats(),
+        "rate_limit_stats": get_rate_limiter().stats(),
+        "guardrails_stats": get_guardrails_engine().stats(),
         "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
 
@@ -123,6 +128,8 @@ async def get_metrics():
         "total_documents": len(indexer.list_documents()),
         "total_chunks": indexer.vector_store.count(),
         "cache_metrics": query_cache.stats(),
+        "rate_limit_metrics": get_rate_limiter().stats(),
+        "guardrails_metrics": get_guardrails_engine().stats(),
         "benchmark_summary": benchmark_data,
         "ablation_summary": ablation_data,
         "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -176,6 +183,7 @@ async def upload_document(
             access_tags=tags,
             force_reindex=False,
         )
+        query_cache.invalidate_all(reason=f"ingested:{filename}")
         return IngestResponse(**result)
     finally:
         if os.path.exists(tmp_path):
@@ -197,6 +205,7 @@ async def ingest_direct_text(req: DirectIngestRequest):
         source_name=req.source_name,
         access_tags=req.access_tags,
     )
+    query_cache.invalidate_all(reason=f"direct_ingest:{req.source_name}")
     return IngestResponse(**result)
 
 
@@ -219,7 +228,21 @@ async def delete_document(document_id: str):
     res = indexer.delete_document(document_id)
     if not res.get("success"):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=res["message"])
+    query_cache.invalidate_all(reason=f"deleted:{document_id}")
     return DeleteResponse(**res)
+
+
+@app.get("/v1/cache/stats", tags=["System"])
+async def get_cache_stats():
+    """Returns query cache telemetry and hit/miss/eviction metrics."""
+    return query_cache.stats()
+
+
+@app.delete("/v1/cache", tags=["System"])
+async def clear_query_cache():
+    """Invalidates all entries in the query cache."""
+    cleared = query_cache.invalidate_all(reason="manual_api_clear")
+    return {"status": "cleared", "invalidated_entries": cleared}
 
 
 # ==============================================================================
@@ -228,9 +251,10 @@ async def delete_document(document_id: str):
 
 @app.post("/v1/chat", response_model=ChatResponse, tags=["Agentic RAG"])
 @app.post("/chat", response_model=ChatResponse, tags=["Agentic RAG"])
-async def chat(request: ChatRequest):
+async def chat(request: ChatRequest, http_response: Response):
     """Executes the Sage agentic retrieval, reflection, and verification loop."""
     response = workflow.run(request)
+    http_response.headers["X-Cache"] = "HIT" if response.cache_hit else "MISS"
 
     # Save full execution trace in memory
     trace_history[response.query_id] = {

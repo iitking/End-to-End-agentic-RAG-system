@@ -65,6 +65,17 @@ class Settings(BaseSettings):
     allowed_extensions: List[str] = Field(default=["pdf", "docx", "txt", "md"])
     enforce_strict_citations: bool = Field(default=True)
     sanity_check_injections: bool = Field(default=True)
+    enable_guardrails: bool = Field(default=True)
+    max_query_chars: int = Field(default=4000, ge=50, le=20000)
+    redact_pii_in_input: bool = Field(default=True)
+    redact_pii_in_output: bool = Field(default=True)
+
+    # Rate Limiting
+    enable_rate_limiting: bool = Field(default=True)
+    rate_limit_requests_per_minute: int = Field(default=60, ge=1, le=10000)
+    rate_limit_chat_per_minute: int = Field(default=20, ge=1, le=5000)
+    rate_limit_ingest_per_minute: int = Field(default=10, ge=1, le=1000)
+    rate_limit_eval_per_minute: int = Field(default=5, ge=1, le=500)
 
     # Observability
     log_level: str = Field(default="INFO")

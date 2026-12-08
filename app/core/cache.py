@@ -1,4 +1,6 @@
+from collections import OrderedDict
 import hashlib
+import threading
 import time
 from typing import Any, Dict, List, Optional
 from app.core.config import get_settings
@@ -6,7 +8,7 @@ from app.core.logging import logger
 
 
 class QueryCache:
-    """Thread-safe in-memory query cache with TTL and telemetry tracking."""
+    """Thread-safe in-memory LRU query cache with ACL partitioning, TTL, and telemetry tracking."""
 
     def __init__(
         self,
@@ -16,9 +18,12 @@ class QueryCache:
     ):
         self.max_size = capacity or max_size
         self.default_ttl = default_ttl_seconds
-        self._cache: Dict[str, Dict[str, Any]] = {}
+        self._lock = threading.RLock()
+        self._cache: OrderedDict[str, Dict[str, Any]] = OrderedDict()
         self._hits: int = 0
         self._misses: int = 0
+        self._evictions: int = 0
+        self._invalidations: int = 0
 
     def _generate_key(self, query: str, acl_groups: Optional[List[str]], mode: str) -> str:
         norm_q = " ".join(query.lower().strip().split())
@@ -32,21 +37,24 @@ class QueryCache:
             return None
 
         key = self._generate_key(query, acl_groups, mode)
-        entry = self._cache.get(key)
-        if not entry:
-            self._misses += 1
-            return None
+        with self._lock:
+            entry = self._cache.get(key)
+            if not entry:
+                self._misses += 1
+                return None
 
-        # Check expiration
-        ttl = entry.get("ttl_seconds") or self.default_ttl or settings.cache_ttl_seconds
-        if time.time() - entry["timestamp"] > ttl:
-            del self._cache[key]
-            self._misses += 1
-            return None
+            # Check expiration
+            ttl = entry.get("ttl_seconds") or self.default_ttl or settings.cache_ttl_seconds
+            if time.time() - entry["timestamp"] > ttl:
+                del self._cache[key]
+                self._misses += 1
+                return None
 
-        self._hits += 1
-        logger.info("Cache hit for query '%s' [key=%s]", query[:40], key[:8])
-        return entry["data"]
+            # Promote to most-recently-used
+            self._cache.move_to_end(key)
+            self._hits += 1
+            logger.info("Cache hit for query '%s' [key=%s]", query[:40], key[:8])
+            return entry["data"]
 
     def set(
         self,
@@ -60,17 +68,20 @@ class QueryCache:
         if not settings.enable_cache:
             return
 
-        if len(self._cache) >= self.max_size:
-            # Evict oldest entry
-            oldest_key = min(self._cache.keys(), key=lambda k: self._cache[k]["timestamp"])
-            del self._cache[oldest_key]
-
         key = self._generate_key(query, acl_groups, mode)
-        self._cache[key] = {
-            "timestamp": time.time(),
-            "ttl_seconds": ttl_seconds or self.default_ttl or settings.cache_ttl_seconds,
-            "data": data,
-        }
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+            elif len(self._cache) >= self.max_size:
+                # Evict least-recently-used entry
+                self._cache.popitem(last=False)
+                self._evictions += 1
+
+            self._cache[key] = {
+                "timestamp": time.time(),
+                "ttl_seconds": ttl_seconds or self.default_ttl or settings.cache_ttl_seconds,
+                "data": data,
+            }
 
     def put(
         self,
@@ -83,20 +94,37 @@ class QueryCache:
         """Convenience alias for set()."""
         self.set(query, data, acl_groups=acl_groups, mode=mode, ttl_seconds=ttl_seconds)
 
+    def invalidate_all(self, reason: str = "corpus_updated") -> int:
+        """Clears cached entries when the underlying document corpus changes, preserving hit/miss counters."""
+        with self._lock:
+            count = len(self._cache)
+            if count > 0:
+                self._cache.clear()
+                self._invalidations += count
+                logger.info("Invalidated %d cached query entries (reason=%s)", count, reason)
+            return count
+
     def clear(self) -> None:
-        self._cache.clear()
-        self._hits = 0
-        self._misses = 0
+        with self._lock:
+            self._cache.clear()
+            self._hits = 0
+            self._misses = 0
+            self._evictions = 0
+            self._invalidations = 0
 
     def stats(self) -> Dict[str, Any]:
-        total = self._hits + self._misses
-        hit_rate = (self._hits / total) if total > 0 else 0.0
-        return {
-            "total_entries": len(self._cache),
-            "hits": self._hits,
-            "misses": self._misses,
-            "hit_rate": round(hit_rate, 4),
-        }
+        with self._lock:
+            total = self._hits + self._misses
+            hit_rate = (self._hits / total) if total > 0 else 0.0
+            return {
+                "total_entries": len(self._cache),
+                "max_size": self.max_size,
+                "hits": self._hits,
+                "misses": self._misses,
+                "evictions": self._evictions,
+                "invalidations": self._invalidations,
+                "hit_rate": round(hit_rate, 4),
+            }
 
     def get_stats(self) -> Dict[str, Any]:
         """Convenience alias for stats()."""
