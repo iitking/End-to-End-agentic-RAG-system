@@ -1,12 +1,11 @@
 # 🧠 Sage — Production End-to-End Agentic RAG Platform
 
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![ChromaDB](https://img.shields.io/badge/ChromaDB-Vector_Store-FF6F61?style=for-the-badge)](https://www.trychroma.com/)
-[![NetworkX](https://img.shields.io/badge/NetworkX-GraphRAG-blue?style=for-the-badge)](https://networkx.org/)
-[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
-[![Tests](https://img.shields.io/badge/Tests-28%20Passed-22C55E?style=for-the-badge&logo=pytest&logoColor=white)](https://docs.pytest.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
+**`Python 3.12` · `FastAPI` · `ChromaDB` · `BM25` · `NetworkX GraphRAG` · `Ollama / ONNX` · `Docker`**
+
+[![Tests](https://img.shields.io/badge/Tests-33%20Passed-22C55E?style=flat&logo=pytest&logoColor=white)](https://docs.pytest.org/)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B?style=flat)](https://opensource.org/licenses/MIT)
 
 > Standard RAG follows a rigid single-shot pipeline: *Query → Vector Match → LLM Synthesis*. **Sage** treats retrieval as an iterative, multi-tool reasoning process: **Input Guardrails → Semantic Cache → Intent Router → Sub-Question Decomposition DAG → Multi-Tool Retrieval (Dense + BM25 Lexical + GraphRAG + Text-to-SQL + Web) → CRAG Relevance Grader → Corrective Query Rewriting → Context Expansion → Claim-Level Verification → Grounded Answer**. Every execution step emits an observable audit trace.
 
