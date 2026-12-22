@@ -24,7 +24,7 @@
 9. [Interactive Web UI & Trace Viewer](#-interactive-web-ui--trace-viewer)
 10. [Quick Start & Local Setup](#-quick-start--local-setup)
 11. [Docker Containerized Deployment](#-docker-containerized-deployment)
-12. [Automated Test Suite (28 Tests)](#-automated-test-suite-28-tests)
+12. [Automated Test Suite (33 Tests)](#-automated-test-suite-33-tests)
 13. [Author & Engineering Profile](#-author)
 
 ---
@@ -248,7 +248,9 @@ Sage exposes a clean REST API compliant with OpenAPI 3.1 specifications:
 | `POST` | `/v1/eval/run` | Triggers the automated Baseline vs. Sage golden benchmark. |
 | `POST` | `/v1/eval/ablation` | Triggers the 6-tier architectural ablation study and returns live metrics. |
 | `POST` | `/v1/feedback` | Ingests user ratings and audit logs for active fine-tuning datasets. |
-| `GET` | `/health` | Returns health status, chunk count, cache stats, and embedding status. |
+| `GET` | `/v1/cache/stats` | Returns thread-safe LRU cache hit/miss, eviction, and invalidation metrics. |
+| `DELETE` | `/v1/cache` | Invalidates all cached query responses. |
+| `GET` | `/health` | Returns health status, chunk count, cache stats, rate-limit stats, and guardrails telemetry. |
 
 ### Sample Request (`POST /v1/chat`)
 ```json
@@ -366,7 +368,7 @@ The service will start immediately on port `8000`.
 
 ---
 
-## 🧪 Automated Test Suite (28 Tests)
+## 🧪 Automated Test Suite (33 Tests)
 
 Sage maintains strict test coverage across every component, mathematical ranking function, and security guardrail:
 
@@ -403,6 +405,11 @@ tests/test_sql_store.py::test_sql_store_blocks_mutations PASSED
 tests/test_sql_store.py::test_sql_store_natural_language_dispatch PASSED
 tests/test_v1_api.py::test_v1_tools_endpoint PASSED
 tests/test_v1_api.py::test_v1_chat_and_trace_endpoint PASSED
+tests/test_guardrails_and_rate_limit.py::test_guardrails_blocks_extended_injections_and_unsafe_intent PASSED
+tests/test_guardrails_and_rate_limit.py::test_guardrails_redacts_input_and_output_pii_and_secrets PASSED
+tests/test_guardrails_and_rate_limit.py::test_lru_eviction_and_invalidation PASSED
+tests/test_guardrails_and_rate_limit.py::test_sliding_window_rate_limiter PASSED
+tests/test_guardrails_and_rate_limit.py::test_rate_limit_middleware_headers_and_429 PASSED
 tests/test_v1_api.py::test_v1_eval_ablation_endpoint PASSED
 
 ======================= 28 passed in 2.85s =======================
